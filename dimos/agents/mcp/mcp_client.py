@@ -41,7 +41,7 @@ logger = setup_logger()
 
 class McpClientConfig(ModuleConfig):
     system_prompt: str | None = SYSTEM_PROMPT
-    model: str = "gpt-4o"
+    model: str = "openai:qwen-plus"
     model_fixture: str | None = None
     mcp_server_url: str = "http://localhost:9990/mcp"
 
@@ -295,6 +295,14 @@ class McpClient(Module):
 def _append_image_to_history(
     mcp_client: McpClient, func_name: str, uuid_: str, result: Any
 ) -> None:
+    # ``agent_encode`` may return either a single content block dict or a
+    # list of blocks. Flatten list payloads so LangChain receives a valid
+    # ``HumanMessage.content`` sequence.
+    if isinstance(result, list):
+        image_blocks = result
+    else:
+        image_blocks = [result]
+
     mcp_client.add_message(
         HumanMessage(
             content=[
@@ -302,7 +310,7 @@ def _append_image_to_history(
                     "type": "text",
                     "text": f"This is the artefact for the '{func_name}' tool with UUID:={uuid_}.",
                 },
-                result,
+                *image_blocks,
             ]
         )
     )
