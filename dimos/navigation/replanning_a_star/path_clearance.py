@@ -26,7 +26,7 @@ from dimos.msgs.nav_msgs.Path import Path
 class PathClearance:
     _costmap: OccupancyGrid | None = None
     _last_costmap: OccupancyGrid | None = None
-    _path_lookup_distance: float = 3.0
+    _path_lookup_distance: float = 5.0
     _max_distance_cache: float = 1.0
     _last_used_shape: tuple[int, ...] | None = None
     _last_mask: NDArray[np.bool_] | None = None
