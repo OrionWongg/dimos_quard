@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import Ps1 from './components/Ps1.svelte';
   import Input from './components/Input.svelte';
   import History from './components/History.svelte';
@@ -6,6 +7,7 @@
   import VoiceButton from './components/VoiceButton.svelte';
   import { theme } from './stores/theme';
   import { history } from './stores/history';
+  import { showStream } from './stores/stream';
 
   const handleVoiceCommand = async (event: CustomEvent) => {
     if (event.detail.success) {
@@ -24,6 +26,12 @@
       }]);
     }
   };
+
+  onMount(() => {
+    void showStream().catch(() => {
+      // Keep UI usable even if video backend is temporarily unavailable.
+    });
+  });
 </script>
 
 <svelte:head>
