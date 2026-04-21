@@ -269,6 +269,8 @@ class GO2Connection(Module, Camera, Pointcloud):
 
     @classmethod
     def _odom_to_tf(cls, odom: PoseStamped) -> list[Transform]:
+        import math
+        
         camera_link = Transform(
             translation=Vector3(0.3, 0.0, 0.0),
             rotation=Quaternion(0.0, 0.0, 0.0, 1.0),
@@ -285,10 +287,89 @@ class GO2Connection(Module, Camera, Pointcloud):
             ts=odom.ts,
         )
 
+        # Helper to convert yaw to quaternion
+        def yaw_to_quat(yaw_deg: float) -> Quaternion:
+            half = math.radians(yaw_deg) / 2.0
+            qz = math.sin(half)
+            qw = math.cos(half)
+            return Quaternion(0.0, 0.0, qz, qw)
+
+        # Cam0: rear-left, -0.22, 0.10, 0.12, yaw 135
+        cam0_link = Transform(
+            translation=Vector3(-0.22, 0.10, 0.12),
+            rotation=yaw_to_quat(135.0),
+            frame_id="base_link",
+            child_frame_id="cam0_link",
+            ts=odom.ts,
+        )
+        cam0_optical = Transform(
+            translation=Vector3(0.0, 0.0, 0.0),
+            rotation=Quaternion(-0.5, 0.5, -0.5, 0.5),
+            frame_id="cam0_link",
+            child_frame_id="cam0_optical",
+            ts=odom.ts,
+        )
+
+        # Cam1: rear-right, -0.22, -0.10, 0.12, yaw -135
+        cam1_link = Transform(
+            translation=Vector3(-0.22, -0.10, 0.12),
+            rotation=yaw_to_quat(-135.0),
+            frame_id="base_link",
+            child_frame_id="cam1_link",
+            ts=odom.ts,
+        )
+        cam1_optical = Transform(
+            translation=Vector3(0.0, 0.0, 0.0),
+            rotation=Quaternion(-0.5, 0.5, -0.5, 0.5),
+            frame_id="cam1_link",
+            child_frame_id="cam1_optical",
+            ts=odom.ts,
+        )
+
+        # Cam4: front-right, 0.22, -0.10, 0.12, yaw -45
+        cam4_link = Transform(
+            translation=Vector3(0.22, -0.10, 0.12),
+            rotation=yaw_to_quat(-45.0),
+            frame_id="base_link",
+            child_frame_id="cam4_link",
+            ts=odom.ts,
+        )
+        cam4_optical = Transform(
+            translation=Vector3(0.0, 0.0, 0.0),
+            rotation=Quaternion(-0.5, 0.5, -0.5, 0.5),
+            frame_id="cam4_link",
+            child_frame_id="cam4_optical",
+            ts=odom.ts,
+        )
+
+        # Cam5: front-left, 0.22, 0.10, 0.12, yaw 45
+        cam5_link = Transform(
+            translation=Vector3(0.22, 0.10, 0.12),
+            rotation=yaw_to_quat(45.0),
+            frame_id="base_link",
+            child_frame_id="cam5_link",
+            ts=odom.ts,
+        )
+        cam5_optical = Transform(
+            translation=Vector3(0.0, 0.0, 0.0),
+            rotation=Quaternion(-0.5, 0.5, -0.5, 0.5),
+            frame_id="cam5_link",
+            child_frame_id="cam5_optical",
+            ts=odom.ts,
+        )
+
         return [
             Transform.from_pose("base_link", odom),
             camera_link,
             camera_optical,
+            cam0_link,
+            cam0_optical,
+            cam1_link,
+            cam1_optical,
+            cam4_link,
+            cam4_optical,
+            cam5_link,
+            cam5_optical,
         ]
 
     def _publish_tf(self, msg: PoseStamped) -> None:
