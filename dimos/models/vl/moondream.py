@@ -1,4 +1,5 @@
 from functools import cached_property
+import os
 from typing import Any
 import warnings
 
@@ -31,10 +32,13 @@ class MoondreamVlModel(HuggingFaceModel, VlModel):
     @cached_property
     def _model(self) -> AutoModelForCausalLM:
         """Load model with compile() for optimization."""
+        model_name = os.getenv("DIMOS_MOONDREAM_MODEL_PATH", self.config.model_name)
+        local_only = bool(os.getenv("DIMOS_MOONDREAM_MODEL_PATH"))
         model = AutoModelForCausalLM.from_pretrained(
-            self.config.model_name,
+            model_name,
             trust_remote_code=self.config.trust_remote_code,
             torch_dtype=self.config.dtype,
+            local_files_only=local_only,
         ).to(self.config.device)
         model.compile()
         return model
