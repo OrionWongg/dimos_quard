@@ -19,7 +19,7 @@ Spatial Memory module for creating a semantic map of the environment.
 from datetime import datetime
 import os
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 import uuid
 
 import cv2
@@ -56,6 +56,15 @@ class SpatialConfig(ModuleConfig):
     collection_name: str = "spatial_memory"
     embedding_model: str = "clip"
     embedding_dimensions: int = 512
+    embedding_provider_type: Literal["local", "remote"] = (
+        "remote" if os.getenv("DIMOS_SPATIAL_EMBEDDING_PROVIDER", "local").lower() == "remote" else "local"
+    )
+    embedding_service_url: str = os.getenv(
+        "DIMOS_SPATIAL_EMBEDDING_SERVICE_URL", "http://127.0.0.1:18080"
+    )
+    embedding_request_timeout_s: float = float(
+        os.getenv("DIMOS_SPATIAL_EMBEDDING_TIMEOUT_S", "15.0")
+    )
     min_distance_threshold: float = 0.01  # Min distance in meters to store a new frame
     min_time_threshold: float = 1.0  # Min time in seconds to record a new frame
     db_path: str | None = str(_DB_PATH)  # Path for ChromaDB persistence
@@ -155,8 +164,26 @@ class SpatialMemory(Module):
                     logger.error(f"Error loading visual memory: {e}")
                     self._visual_memory = VisualMemory(output_dir=self.config.output_dir)
 
-        self.embedding_provider: ImageEmbeddingProvider = ImageEmbeddingProvider(
-            model_name=self.embedding_model, dimensions=self.embedding_dimensions
+        if self.config.embedding_provider_type == "remote":
+            from dimos.agents_deprecated.memory.remote_image_embedding import (
+                RemoteImageEmbeddingProvider,
+            )
+
+            self.embedding_provider = RemoteImageEmbeddingProvider(
+                model_name=self.embedding_model,
+                dimensions=self.embedding_dimensions,
+                service_url=self.config.embedding_service_url,
+                timeout_s=self.config.embedding_request_timeout_s,
+            )
+        else:
+            self.embedding_provider = ImageEmbeddingProvider(
+                model_name=self.embedding_model, dimensions=self.embedding_dimensions
+            )
+
+        logger.info(
+            "SpatialMemory embedding provider configured.",
+            provider_type=self.config.embedding_provider_type,
+            model=self.embedding_model,
         )
 
         self.vector_db: SpatialVectorDB = SpatialVectorDB(

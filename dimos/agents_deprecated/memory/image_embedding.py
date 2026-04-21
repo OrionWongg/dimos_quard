@@ -76,18 +76,30 @@ class ImageEmbeddingProvider:
                 self.model_path = str(model_id)  # type: ignore[assignment]  # Store for pickling
                 processor_id = "openai/clip-vit-base-patch32"
 
-                providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+                preferred_providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
                 if sys.platform == "darwin":
                     # 2025-11-17 12:36:47.877215 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:text_model.embeddings.token_embedding.weight, shape: {49408,512}
                     # 2025-11-17 12:36:47.878496 [W:onnxruntime:, coreml_execution_provider.cc:107 GetCapability] CoreMLExecutionProvider::GetCapability, number of partitions supported by CoreML: 88 number of nodes in the graph: 1504 number of nodes supported by CoreML: 933
-                    providers = ["CoreMLExecutionProvider"] + [
-                        each for each in providers if each != "CUDAExecutionProvider"
+                    preferred_providers = ["CoreMLExecutionProvider"] + [
+                        each for each in preferred_providers if each != "CUDAExecutionProvider"
                     ]
+
+                available = set(ort.get_available_providers())
+                providers = [each for each in preferred_providers if each in available]
+                if not providers:
+                    providers = ["CPUExecutionProvider"]
 
                 self.model = ort.InferenceSession(str(model_id), providers=providers)
 
                 actual_providers = self.model.get_providers()  # type: ignore[attr-defined]
-                self.processor = CLIPProcessor.from_pretrained(processor_id)
+                local_processor_dir = model_id.parent
+                local_processor_cfg = local_processor_dir / "preprocessor_config.json"
+                if local_processor_cfg.exists():
+                    self.processor = CLIPProcessor.from_pretrained(
+                        str(local_processor_dir), local_files_only=True
+                    )
+                else:
+                    self.processor = CLIPProcessor.from_pretrained(processor_id)
                 logger.info(f"Loaded CLIP model: {model_id} with providers: {actual_providers}")
             elif self.model_name == "resnet":
                 model_id = "microsoft/resnet-50"  # type: ignore[assignment]
